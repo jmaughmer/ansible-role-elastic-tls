@@ -147,7 +147,7 @@ Earlier versions of this role ran `elasticsearch-certutil`, copied files into ea
 ## Testing
 
 [`molecule/default/`](molecule/default/) runs on three bare VMs cloned from the Proxmox test
-lab's fleet onto its isolated labnet network — SELinux enforcing, firewalld running:
+lab's fleet onto its isolated labnet network — SELinux enforcing:
 `tls-default-es` (in `elasticsearch`, so the CA host), `tls-default-kb` (in `kibana`) with two
 certificates, one of them server-only with its own names, and `tls-default-client` (in
 `clients`) with none. The playbooks find the hosts by group. Nothing Elastic is installed: the
