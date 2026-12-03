@@ -30,6 +30,37 @@
   register: _elastic_tls_csr
   when: not (ansible_check_mode and _elastic_tls_key is changed)
 
+- name: Stat the current certificate for {{ elastic_tls_cert.name }}
+  ansible.builtin.stat:
+    path: "{{ elastic_tls_cert.certificate_path }}"
+    get_checksum: false
+  register: _elastic_tls_cert_stat
+
+- name: Read the current certificate metadata for {{ elastic_tls_cert.name }}
+  community.crypto.x509_certificate_info:
+    path: "{{ elastic_tls_cert.certificate_path }}"
+  register: _elastic_tls_cert_info
+  when: _elastic_tls_cert_stat.stat.exists
+
+- name: Read the CSR metadata for {{ elastic_tls_cert.name }}
+  community.crypto.openssl_csr_info:
+    path: "{{ elastic_tls_dir }}/csr/{{ elastic_tls_cert.name }}.csr"
+  register: _elastic_tls_csr_info
+  when: _elastic_tls_csr is not skipped
+
+# A run interrupted after the key and CSR were written but before the
+# certificate was issued leaves them newer than the installed certificate
+# without reporting changed, so also compare the certificate with the CSR.
+- name: Note whether the certificate must be reissued for {{ elastic_tls_cert.name }}
+  ansible.builtin.set_fact:
+    _elastic_tls_acme_force: >-
+      {{ (_elastic_tls_csr is changed)
+         or (_elastic_tls_cert_stat.stat.exists
+             and ((_elastic_tls_cert_info.public_key_fingerprints | default({}))['sha256'] | default('')
+                  != (_elastic_tls_csr_info.public_key_fingerprints | default({}))['sha256'] | default('')
+                  or (_elastic_tls_cert_info.subject_alt_name | default([]) | sort)
+                  != (_elastic_tls_csr_info.subject_alt_name | default([]) | sort))) }}
+
 - name: Request the challenges for {{ elastic_tls_cert.name }}
   community.crypto.acme_certificate:
     acme_directory: "{{ elastic_tls_acme_directory }}"
@@ -40,7 +71,7 @@
     csr: "{{ elastic_tls_dir }}/csr/{{ elastic_tls_cert.name }}.csr"
     fullchain_dest: "{{ elastic_tls_cert.certificate_path }}"
     remaining_days: "{{ elastic_tls_renew_before_days }}"
-    force: "{{ _elastic_tls_csr is changed }}"
+    force: "{{ _elastic_tls_acme_force | bool }}"
   register: _elastic_tls_acme
   when: _elastic_tls_csr is not skipped
 
@@ -49,6 +80,18 @@
     - _elastic_tls_acme is changed
     - _elastic_tls_acme.challenge_data | default({}) | length > 0
   block:
+    - name: Ensure the http-01 challenge directory exists for {{ elastic_tls_cert.name }}
+      ansible.builtin.file:
+        path: "{{ (elastic_tls_acme_webroot ~ '/' ~ item.value['http-01'].resource) | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop: "{{ _elastic_tls_acme.challenge_data | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: elastic_tls_acme_challenge == 'http-01'
+
     - name: Write the http-01 challenge files for {{ elastic_tls_cert.name }}
       ansible.builtin.copy:
         content: "{{ item.value['http-01'].resource_value }}"
@@ -78,7 +121,7 @@
         csr: "{{ elastic_tls_dir }}/csr/{{ elastic_tls_cert.name }}.csr"
         fullchain_dest: "{{ elastic_tls_cert.certificate_path }}"
         remaining_days: "{{ elastic_tls_renew_before_days }}"
-        force: "{{ _elastic_tls_csr is changed }}"
+        force: "{{ _elastic_tls_acme_force | bool }}"
         data: "{{ _elastic_tls_acme }}"
 
   always:

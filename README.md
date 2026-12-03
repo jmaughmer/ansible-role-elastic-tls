@@ -169,7 +169,7 @@ collections are preinstalled there, and the driver's connection secrets and SSH 
 its own config files. Nothing lab-specific is in this repo beyond the fleet template name and the
 default VMID band (9260–9262); hosts, tokens and subnets never leave the control machine. The Test
 Lab project's `molecule-labnet/` directory documents the lab itself. `LAB_TEMPLATE` picks the
-guest release (default `template-alma9`; also `template-alma10` or `template-alma8`):
+guest release (default `template-alma9`; also `template-alma10`):
 
 ```bash
 molecule test                                   # AlmaLinux 9, SELinux enforcing
@@ -191,7 +191,8 @@ machine.
 
 Not covered by the scenario: the Ubuntu guest path (the removed `ubuntu` container scenario — the
 role does support Ubuntu, but the tests now run EL guests only) and the Let's Encrypt provider,
-which a test CA cannot stand in for; point `elastic_tls_provider: acme` at a staging CA manually.
+which a test CA cannot stand in for; point `elastic_tls_provider: letsencrypt` and
+`elastic_tls_acme_directory` at a staging CA manually.
 
 ## License
 

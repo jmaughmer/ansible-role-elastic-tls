@@ -7,9 +7,23 @@
 # left behind by the certutil-based version of this role (same paths) keeps
 # being used.
 
-# apt updates its package index first, as a fresh Ubuntu image has none. The
-# CA host may not be in the play: without its facts the generic package module
-# is used.
+# The CA host may be out of the play: gather its os_family when missing, so
+# an Ubuntu CA host still gets apt with update_cache (a fresh Ubuntu image
+# has no package index).
+- name: Gather os_family on the CA host when missing
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - "!min"
+      - distribution
+  register: _elastic_tls_ca_setup
+  delegate_to: "{{ elastic_tls_ca_host }}"
+  delegate_facts: true
+  run_once: true
+  when:
+    - elastic_tls_packages | length > 0
+    - _elastic_tls_ca_os_family | length == 0
+
 - name: Install the cryptography library on the CA host
   ansible.builtin.package:
     name: "{{ elastic_tls_packages }}"
@@ -18,7 +32,11 @@
   run_once: true
   when:
     - elastic_tls_packages | length > 0
-    - _elastic_tls_ca_os_family != 'Debian'
+    - _effective_ca_os_family != 'Debian'
+  vars:
+    _effective_ca_os_family: >-
+      {{ _elastic_tls_ca_os_family
+         or ((_elastic_tls_ca_setup.ansible_facts | default({}))['os_family'] | default('')) }}
 
 - name: Install the cryptography library on the CA host (apt)
   ansible.builtin.apt:
@@ -30,7 +48,11 @@
   run_once: true
   when:
     - elastic_tls_packages | length > 0
-    - _elastic_tls_ca_os_family == 'Debian'
+    - _effective_ca_os_family == 'Debian'
+  vars:
+    _effective_ca_os_family: >-
+      {{ _elastic_tls_ca_os_family
+         or ((_elastic_tls_ca_setup.ansible_facts | default({}))['os_family'] | default('')) }}
 
 - name: Create the CA directories
   ansible.builtin.file:
@@ -74,10 +96,17 @@
   when: not _elastic_tls_ca_stat.results[0].stat.exists
   no_log: true
 
-# In check mode on a new CA there is no key to sign with yet.
-- name: Note whether the CA can sign in this run
+# In check mode with a new CA key or a missing CA certificate there is
+# nothing to sign with yet: _elastic_tls_ca_key_ready only allows building and
+# self-signing the CA certificate, _elastic_tls_ca_ready also reading ca.crt
+# and signing host certificates.
+- name: Note whether the CA key and certificate are ready in this run
   ansible.builtin.set_fact:
-    _elastic_tls_ca_ready: "{{ not (ansible_check_mode and _elastic_tls_ca_key is changed) }}"
+    _elastic_tls_ca_key_ready: "{{ not (ansible_check_mode and _elastic_tls_ca_key is changed) }}"
+    _elastic_tls_ca_ready: >-
+      {{ not (ansible_check_mode
+              and (_elastic_tls_ca_key is changed
+                   or not _elastic_tls_ca_stat.results[1].stat.exists)) }}
 
 - name: Create the CA certificate request
   community.crypto.openssl_csr_pipe:
@@ -100,7 +129,7 @@
   changed_when: false
   when:
     - not _elastic_tls_ca_stat.results[1].stat.exists
-    - _elastic_tls_ca_ready | bool
+    - _elastic_tls_ca_key_ready | bool
   no_log: "{{ elastic_tls_ca_passphrase | length > 0 }}"
 
 - name: Self-sign the CA certificate
@@ -118,7 +147,7 @@
   run_once: true
   when:
     - not _elastic_tls_ca_stat.results[1].stat.exists
-    - _elastic_tls_ca_ready | bool
+    - _elastic_tls_ca_key_ready | bool
   no_log: "{{ elastic_tls_ca_passphrase | length > 0 }}"
 
 - name: Read the CA certificate

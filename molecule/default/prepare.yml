@@ -41,14 +41,19 @@
 
     # The AlmaLinux cloud templates were first booted on the LAN, so they can
     # carry a stale /etc/resolv.conf that EL9's cloud images never update
-    # (NM dns=none; cloud-init owns the file). Rewrite it from the lease.
+    # (NM dns=none; cloud-init owns the file). Rewrite it from the lease:
+    # prefer the DHCP-provided DNS server on the guest's own subnet (the
+    # labnet resolver is not the gateway), falling back to the gateway.
     - name: Point resolv.conf at the labnet DNS from DHCP
       ansible.builtin.raw: |
         gw=$(ip -4 route | awk '/default via/ {print $3; exit}')
         test -n "$gw"
+        prefix=${gw%.*}
         dns=""
         for d in $(nmcli -t -f IP4.DNS device show eth0 | cut -d: -f2); do
-          [ "$d" = "$gw" ] && dns=$d
+          case "$d" in
+            "$prefix".*) dns=$d; break ;;
+          esac
         done
         printf 'nameserver %s\n' "${dns:-$gw}" > /etc/resolv.conf
       changed_when: true

@@ -22,20 +22,40 @@
       elastic_tls_key_type RSA or ECC (got '{{ elastic_tls_key_type }}').
     quiet: true
 
-- name: Check elastic_tls_certificates
+- name: Check elastic_tls_certificates structure
   ansible.builtin.assert:
     that:
       - elastic_tls_certificates is sequence
       - elastic_tls_certificates is not string
+      - elastic_tls_certificates is not mapping
       - elastic_tls_certificates | reject('mapping') | list | length == 0
+    fail_msg: >-
+      elastic_tls_certificates must be a list of mappings.
+    quiet: true
+
+- name: Check elastic_tls_certificates names
+  ansible.builtin.assert:
+    that:
       - _names | length == _names | unique | length
       - _names | reject('match', '^[A-Za-z0-9][A-Za-z0-9._-]*$') | list | length == 0
     fail_msg: >-
-      elastic_tls_certificates must be a list of mappings with unique names made of letters, digits,
+      elastic_tls_certificates must have unique names made of letters, digits,
       dots, dashes and underscores (got names {{ _names }}).
     quiet: true
   vars:
-    _names: "{{ elastic_tls_certificates | map(attribute='name', default=inventory_hostname) | list }}"
+    _names: "{{ _elastic_tls_certificates | map(attribute='name') | list }}"
+
+- name: Check general settings
+  ansible.builtin.assert:
+    that:
+      - elastic_tls_dir is string and elastic_tls_dir | length > 0
+      - elastic_tls_ca_passphrase is string
+      - (elastic_tls_renew_before_days | int) >= 0
+      - (elastic_tls_ca_days | int) > 0
+    fail_msg: >-
+      elastic_tls_dir must be a non-empty string, elastic_tls_ca_passphrase a string,
+      elastic_tls_renew_before_days >= 0, and elastic_tls_ca_days > 0.
+    quiet: true
 
 - name: Check each certificate request
   ansible.builtin.assert:
@@ -47,10 +67,12 @@
       - item.usage | difference(['server', 'client']) | length == 0
       - (item.dns | length + item.ip | length) > 0
       - item.days > 0
+      - elastic_tls_provider != 'ca' or item.days > (elastic_tls_renew_before_days | int)
     fail_msg: >-
       Certificate '{{ item.name }}' needs at least one DNS or IP subjectAltName (gather facts, or set
-      dns / ip), a usage list made of server and client, and a positive days. Got dns {{ item.dns }},
-      ip {{ item.ip }}, usage {{ item.usage }}, days {{ item.days }}.
+      dns / ip), a usage list made of server and client, and a days greater than
+      elastic_tls_renew_before_days. Got dns {{ item.dns }}, ip {{ item.ip }}, usage {{ item.usage }},
+      days {{ item.days }}.
     quiet: true
   loop: "{{ _elastic_tls_certificates }}"
   loop_control:

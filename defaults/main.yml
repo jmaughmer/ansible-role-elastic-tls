@@ -37,7 +37,7 @@ elastic_tls_default_dns: >-
 # IP subjectAltNames used when an entry has no ip list: the default IPv4
 # address, and the inventory name when it is an IPv4 address.
 elastic_tls_default_ip: >-
-  {{ ([ansible_facts['default_ipv4']['address'] | default('')]
+  {{ ([(ansible_facts['default_ipv4'] | default({}))['address'] | default('')]
       + ([inventory_hostname] if inventory_hostname is match('^[0-9]+(\.[0-9]+){3}$') else []))
      | select
      | unique

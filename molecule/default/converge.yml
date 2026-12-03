@@ -15,3 +15,10 @@
         content: "{{ elastic_tls_ssl_certificates | to_nice_json }}\n"
         dest: /root/elastic_tls_ssl_certificates.json
         mode: "0600"
+
+    - name: Save the published CA certificate
+      ansible.builtin.copy:
+        content: "{{ elastic_tls_ca_certificate }}\n"
+        dest: /root/elastic_tls_ca_certificate.pem
+        mode: "0600"
+      when: elastic_tls_ca_certificate is defined

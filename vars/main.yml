@@ -6,8 +6,8 @@ _elastic_tls_certificates: >-
   {%-   set name = c.name | default(inventory_hostname, true) -%}
   {%-   set ns.out = ns.out + [{
           'name': name,
-          'dns': c.dns | default(elastic_tls_default_dns),
-          'ip': c.ip | default(elastic_tls_default_ip if elastic_tls_provider == 'ca' else []),
+          'dns': c.dns if c.dns is defined else elastic_tls_default_dns,
+          'ip': c.ip if c.ip is defined else (elastic_tls_default_ip if elastic_tls_provider == 'ca' else []),
           'usage': c.usage | default(['server', 'client'] if elastic_tls_provider == 'ca' else ['server']),
           'days': c.days | default(elastic_tls_cert_days) | int,
           'certificate_path': elastic_tls_dir ~ '/certs/' ~ name ~ '.crt',
@@ -38,7 +38,14 @@ _elastic_tls_usage_eku:
 # Variables of the certutil-based version of this role. Any of them being set
 # means an inventory that has not been migrated yet.
 _elastic_tls_legacy_vars_regex: >-
-  ^elastic_tls_(components|component_settings|certutil|ca_key_password|cert_name|cert_extra_dns|cert_extra_ip|cert_dns|cert_ip|cert_regenerate|ca_cert_filename|cert_filename|key_filename|restart_services|elasticsearch_.*|kibana_.*)$
+  {{ '^elastic_tls_('
+     ~ 'components|component_settings|certutil|ca_key_password|cert_name|'
+     ~ 'cert_extra_dns|cert_extra_ip|cert_dns|cert_ip|cert_regenerate|'
+     ~ 'ca_cert_filename|cert_filename|key_filename|restart_services|'
+     ~ 'elasticsearch_.*|kibana_.*)$' }}
 
-# The CA host's os_family, '' when its facts were not gathered.
-_elastic_tls_ca_os_family: "{{ hostvars[elastic_tls_ca_host]['ansible_facts']['os_family'] | default('') }}"
+# The CA host's os_family, '' when its facts were not gathered or it is not in inventory.
+_elastic_tls_ca_os_family: >-
+  {{ (((hostvars[elastic_tls_ca_host] if elastic_tls_ca_host in hostvars else {})
+       ['ansible_facts'] | default({}))
+      ['os_family'] | default('')) }}

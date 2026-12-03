@@ -1,0 +1,223 @@
+---
+argument_specs:
+  main:
+    short_description: Issue TLS certificates for the Elastic Stack.
+    description:
+      - >-
+        Issues certificates from a private CA this role creates and keeps on
+        C(elastic_tls_ca_host) or from an ACME CA such as Let's Encrypt, and
+        publishes them as the host fact V(elastic_tls_ssl_certificates) for the
+        elasticsearch, kibana, logstash and elastic_fleet roles.
+      - >-
+        The role only writes certificates and keys below E(elastic_tls_dir),
+        plus the CA on the CA host. It never edits Elastic configuration files
+        and never restarts a service.
+    author: Justin Maughmer
+    options:
+      elastic_tls_provider:
+        description:
+          - Where certificates come from.
+          - V(ca) is a private CA this role creates and keeps on C(elastic_tls_ca_host).
+          - V(letsencrypt) is an ACME CA such as Let's Encrypt (server certificates only).
+        type: str
+        choices:
+          - ca
+          - letsencrypt
+        default: ca
+      elastic_tls_certificates:
+        description:
+          - Certificates to issue for this host.
+          - >-
+            Set to an empty list on hosts that only need the CA certificate
+            (see V(elastic_tls_install_ca)).
+        type: list
+        elements: dict
+        default:
+          - name: "{{ inventory_hostname }}"
+        options:
+          name:
+            description:
+              - Entry name in C(elastic_tls_ssl_certificates) and file name on the host.
+              - Defaults to the inventory hostname.
+            type: str
+          dns:
+            description:
+              - DNS subjectAltNames. Defaults to V(elastic_tls_default_dns).
+            type: list
+            elements: str
+          ip:
+            description:
+              - IP subjectAltNames. Defaults to V(elastic_tls_default_ip) with the
+                C(ca) provider, and to none with C(letsencrypt).
+            type: list
+            elements: str
+          usage:
+            description:
+              - Extended key usages. Elasticsearch transport TLS needs both.
+              - Defaults to V([server, client]) with the C(ca) provider and V([server]) with C(letsencrypt).
+            type: list
+            elements: str
+            choices:
+              - server
+              - client
+          days:
+            description:
+              - Validity in days, C(ca) provider only. Must be greater than
+                V(elastic_tls_renew_before_days). Defaults to V(elastic_tls_cert_days).
+            type: int
+      elastic_tls_default_dns:
+        description:
+          - >-
+            DNS subjectAltNames used when an entry has no dns list. The
+            inventory name, FQDN and short hostname, without IP addresses.
+        type: list
+        elements: str
+      elastic_tls_default_ip:
+        description:
+          - >-
+            IP subjectAltNames used when an entry has no ip list. The default
+            IPv4 address, and the inventory name when it is an IPv4 address.
+        type: list
+        elements: str
+      elastic_tls_dir:
+        description:
+          - >-
+            Directory on each host for its certificates (C(certs/)) and keys
+            (C(private/)). Consumer roles copy from here into their own
+            directories, so keep it outside C(/etc/elasticsearch), C(/etc/kibana)
+            and the like.
+        type: path
+        default: /etc/pki/elastic-tls
+      elastic_tls_key_type:
+        description: Private key algorithm for host certificates.
+        type: str
+        choices:
+          - RSA
+          - ECC
+        default: RSA
+      elastic_tls_key_size:
+        description: Key size for RSA keys.
+        type: int
+        default: 2048
+      elastic_tls_key_curve:
+        description: Curve for ECC keys.
+        type: str
+        default: secp256r1
+      elastic_tls_cert_days:
+        description: Validity of each host certificate, in days (C(ca) provider).
+        type: int
+        default: 1095
+      elastic_tls_renew_before_days:
+        description: Reissue a certificate when it expires within this many days.
+        type: int
+        default: 30
+      elastic_tls_install_ca:
+        description:
+          - >-
+            Install the CA certificate on hosts without certificates of their
+            own, so it can be used as a trust anchor there.
+        type: bool
+        default: true
+      elastic_tls_packages:
+        description:
+          - >-
+            Packages that give the Python interpreter on the targets and the CA
+            host the cryptography library community.crypto needs. Change this
+            when V(ansible_python_interpreter) is not the platform python.
+        type: list
+        elements: str
+        default:
+          - python3-cryptography
+      elastic_tls_ca_host:
+        description:
+          - >-
+            Inventory host that keeps the CA key and signs certificates. It
+            does not have to be in the play, and does not need any Elastic
+            package. Defaults to the first host in the C(elasticsearch) group,
+            or to the first host of the play when that group does not exist.
+        type: str
+      elastic_tls_ca_dir:
+        description: Directory on the CA host for the CA.
+        type: path
+        default: /etc/elastic-tls
+      elastic_tls_ca_certificate_path:
+        description:
+          - Path of the CA certificate on the CA host. Defaults to C(ca/ca.crt)
+            below V(elastic_tls_ca_dir).
+        type: path
+      elastic_tls_ca_privatekey_path:
+        description:
+          - Path of the CA private key on the CA host. Defaults to C(ca/ca.key)
+            below V(elastic_tls_ca_dir).
+        type: path
+      elastic_tls_ca_common_name:
+        description:
+          - Subject common name of a new CA. An existing CA is never replaced.
+        type: str
+        default: Elastic Stack CA
+      elastic_tls_ca_passphrase:
+        description:
+          - >-
+            Passphrase for the CA private key. Store it in Ansible Vault. An
+            empty value leaves the key unencrypted.
+        type: str
+        default: ""
+      elastic_tls_ca_days:
+        description: Validity of a new CA certificate, in days.
+        type: int
+        default: 3650
+      elastic_tls_ca_key_size:
+        description: RSA key size of a new CA key.
+        type: int
+        default: 4096
+      elastic_tls_fetch_ca_cert:
+        description:
+          - Path on the Ansible controller to save a copy of the CA certificate
+            to. Leave empty to skip.
+        type: str
+        default: ""
+      elastic_tls_acme_directory:
+        description: ACME directory URL of the CA.
+        type: str
+        default: https://acme-v02.api.letsencrypt.org/directory
+      elastic_tls_acme_email:
+        description: Contact address for the ACME account, for example admin@example.com.
+        type: str
+        default: ""
+      elastic_tls_acme_terms_agreed:
+        description: Must be set to V(true) to accept the CA's terms of service.
+        type: bool
+        default: false
+      elastic_tls_acme_challenge:
+        description: ACME challenge type.
+        type: str
+        choices:
+          - http-01
+          - dns-01
+        default: http-01
+      elastic_tls_acme_webroot:
+        description:
+          - >-
+            http-01. Directory a web server on port 80 of this host serves as
+            C(http://<name>/); challenge files are written below
+            C(.well-known/acme-challenge).
+        type: path
+        default: /var/www/html
+      elastic_tls_acme_dns_tasks:
+        description:
+          - >-
+            dns-01. A tasks file of yours that creates the TXT records. It is
+            included with V(elastic_tls_acme_dns_records) (a mapping of fqdn to
+            TXT values) and V(elastic_tls_acme_dns_state) set to V(present),
+            and again with V(absent) afterwards.
+        type: str
+        default: ""
+      elastic_tls_acme_ca_path:
+        description:
+          - >-
+            CA bundle published as each entry's ca with the C(letsencrypt)
+            provider. ACME certificates chain to a public root, so this is the
+            system trust store, C(/etc/ssl/certs/ca-certificates.crt) on
+            Debian-family hosts and C(/etc/pki/tls/certs/ca-bundle.crt)
+            otherwise.
+        type: path

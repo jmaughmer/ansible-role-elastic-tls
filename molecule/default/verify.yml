@@ -97,8 +97,8 @@
       ansible.builtin.shell:
         cmd: >-
           set -o pipefail;
-          test "$(openssl x509 -noout -pubkey -in {{ item.certificate.path }} | sha256sum)" =
-          "$(openssl pkey -pubout -in {{ item.key.path }} | sha256sum)"
+          test "$(openssl x509 -noout -pubkey -in {{ item.certificate.path | quote }} | sha256sum)" =
+          "$(openssl pkey -pubout -in {{ item.key.path | quote }} | sha256sum)"
         executable: /bin/bash
       loop: "{{ certs }}"
       loop_control:
