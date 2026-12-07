@@ -5,7 +5,7 @@
 ### Added
 
 - `meta/argument_specs.yml` documents every role variable with types, choices and defaults, enabling `ansible-doc -r`.
-- Validation in `tasks/validate.yml`: `elastic_tls_certificates` must be a list of well-formed entries (non-iterable input fails cleanly instead of crashing), with bounds and type checks for key sizes, validity days, ACME retry settings and string fields.
+- Validation in `tasks/validate.yml`: `elastic_tls_certificates` must be a list of well-formed entries (non-iterable input fails cleanly instead of crashing), with bounds checks for key sizes (RSA at least 2048 bits, host and CA keys, and the supported ECC curves), validity days, ACME settings and string fields.
 - Let's Encrypt `http-01` creates the `.well-known/acme-challenge` webroot when missing, so the first run against a fresh web server no longer fails the challenge.
 
 ### Fixed

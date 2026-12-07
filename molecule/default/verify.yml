@@ -66,6 +66,23 @@
         or 'CN=Molecule Test CA' not in (ca_text.stdout | replace(' = ', '='))
         or 'CA:TRUE' not in ca_text.stdout
 
+    - name: Read the CA certificate fact saved by converge
+      ansible.builtin.slurp:
+        src: /root/elastic_tls_ca_certificate.pem
+      register: ca_pem_saved
+
+    - name: Read the installed CA certificate
+      ansible.builtin.slurp:
+        src: /etc/pki/elastic-tls/certs/ca.crt
+      register: ca_pem_installed
+
+    - name: Check the published elastic_tls_ca_certificate fact
+      ansible.builtin.assert:
+        that:
+          - ca_pem_saved.content | b64decode | trim is match('^-----BEGIN CERTIFICATE-----')
+          - ca_pem_saved.content | b64decode | trim == ca_pem_installed.content | b64decode | trim
+        quiet: true
+
     - name: Check each certificate against the CA
       ansible.builtin.command:
         argv: [openssl, verify, -CAfile, "{{ item.ca.path }}", "{{ item.certificate.path }}"]

@@ -57,6 +57,23 @@
       elastic_tls_renew_before_days >= 0, and elastic_tls_ca_days > 0.
     quiet: true
 
+# The key generation tasks run with no_log, so an invalid key size or curve
+# would fail there with a fully censored message. Catch bad values here, where
+# the failure can name the variable. 2048 bits is the FIPS-aligned floor.
+- name: Check the key parameters
+  ansible.builtin.assert:
+    that:
+      - elastic_tls_key_type != 'RSA' or (elastic_tls_key_size | int) >= 2048
+      - (elastic_tls_ca_key_size | int) >= 2048
+      - elastic_tls_key_type != 'ECC' or elastic_tls_key_curve in
+        ['secp256r1', 'secp384r1', 'secp521r1', 'prime256v1']
+    fail_msg: >-
+      elastic_tls_key_size and elastic_tls_ca_key_size must be at least 2048 for RSA, and
+      elastic_tls_key_curve must be one of secp256r1, secp384r1, secp521r1, prime256v1
+      (got key_size {{ elastic_tls_key_size }}, ca_key_size {{ elastic_tls_ca_key_size }},
+      curve {{ elastic_tls_key_curve }}).
+    quiet: true
+
 - name: Check each certificate request
   ansible.builtin.assert:
     that:

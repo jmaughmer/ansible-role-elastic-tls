@@ -71,7 +71,7 @@
   check_mode: false
   when:
     - _elastic_tls_ca_ready | bool
-    - _elastic_tls_csr is not skipped
+    - _elastic_tls_csr.csr is defined
   no_log: "{{ elastic_tls_ca_passphrase | length > 0 }}"
 
 - name: Install the certificate for {{ elastic_tls_cert.name }}
@@ -81,4 +81,4 @@
     owner: root
     group: root
     mode: "0644"
-  when: _elastic_tls_signed is not skipped
+  when: _elastic_tls_signed.certificate is defined

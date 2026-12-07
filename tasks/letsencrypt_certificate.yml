@@ -46,7 +46,7 @@
   community.crypto.openssl_csr_info:
     path: "{{ elastic_tls_dir }}/csr/{{ elastic_tls_cert.name }}.csr"
   register: _elastic_tls_csr_info
-  when: _elastic_tls_csr is not skipped
+  when: _elastic_tls_csr.path is defined
 
 # A run interrupted after the key and CSR were written but before the
 # certificate was issued leaves them newer than the installed certificate
@@ -73,7 +73,7 @@
     remaining_days: "{{ elastic_tls_renew_before_days }}"
     force: "{{ _elastic_tls_acme_force | bool }}"
   register: _elastic_tls_acme
-  when: _elastic_tls_csr is not skipped
+  when: _elastic_tls_csr.path is defined
 
 - name: Answer the challenges for {{ elastic_tls_cert.name }}
   when:
