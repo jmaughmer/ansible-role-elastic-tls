@@ -7,6 +7,30 @@
 # left behind by the certutil-based version of this role (same paths) keeps
 # being used.
 
+# Inspect the existing files before any CA directory or key material is changed.
+- name: Look for an existing CA
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+  loop:
+    - "{{ elastic_tls_ca_privatekey_path }}"
+    - "{{ elastic_tls_ca_certificate_path }}"
+  register: _elastic_tls_ca_stat
+  delegate_to: "{{ elastic_tls_ca_host }}"
+  run_once: true
+
+- name: Require a complete CA key and certificate pair
+  ansible.builtin.assert:
+    that:
+      - _elastic_tls_ca_stat.results[0].stat.exists == _elastic_tls_ca_stat.results[1].stat.exists
+    fail_msg: >-
+      The CA private key and certificate must either both exist or both be absent.
+      Restore a matching pair from backup, or explicitly rotate/remove both CA files
+      before rerunning; the role will not generate half a CA.
+    quiet: true
+  delegate_to: "{{ elastic_tls_ca_host }}"
+  run_once: true
+
 # The CA host may be out of the play: gather its os_family when missing, so
 # an Ubuntu CA host still gets apt with update_cache (a fresh Ubuntu image
 # has no package index).
@@ -54,6 +78,49 @@
       {{ _elastic_tls_ca_os_family
          or ((_elastic_tls_ca_setup.ansible_facts | default({}))['os_family'] | default('')) }}
 
+- name: Read the existing CA private key metadata
+  community.crypto.openssl_privatekey_info:
+    path: "{{ elastic_tls_ca_privatekey_path }}"
+    passphrase: "{{ elastic_tls_ca_passphrase if elastic_tls_ca_passphrase | length > 0 else omit }}"
+  register: _elastic_tls_ca_key_info
+  delegate_to: "{{ elastic_tls_ca_host }}"
+  run_once: true
+  when:
+    - _elastic_tls_ca_stat.results[0].stat.exists
+    - _elastic_tls_ca_stat.results[1].stat.exists
+  failed_when: false
+  no_log: true
+
+- name: Read the existing CA certificate metadata
+  community.crypto.x509_certificate_info:
+    path: "{{ elastic_tls_ca_certificate_path }}"
+  register: _elastic_tls_ca_cert_info
+  delegate_to: "{{ elastic_tls_ca_host }}"
+  run_once: true
+  when:
+    - _elastic_tls_ca_stat.results[0].stat.exists
+    - _elastic_tls_ca_stat.results[1].stat.exists
+  failed_when: false
+
+- name: Validate the existing CA key pair and certificate constraints
+  ansible.builtin.assert:
+    that:
+      - not (_elastic_tls_ca_key_info.failed | default(false))
+      - not (_elastic_tls_ca_cert_info.failed | default(false))
+      - (_elastic_tls_ca_key_info.public_key_fingerprints | default({}))['sha256'] | default('') == (_elastic_tls_ca_cert_info.public_key_fingerprints | default({}))['sha256'] | default('')
+      - "'CA:TRUE' in (_elastic_tls_ca_cert_info.basic_constraints | default([]))"
+    fail_msg: >-
+      The existing CA key and certificate do not form a valid CA pair. Restore the
+      matching pair from backup, or explicitly rotate/remove both CA files before
+      rerunning; the role will not replace or generate half a CA.
+    quiet: true
+  delegate_to: "{{ elastic_tls_ca_host }}"
+  run_once: true
+  when:
+    - _elastic_tls_ca_stat.results[0].stat.exists
+    - _elastic_tls_ca_stat.results[1].stat.exists
+  no_log: true
+
 - name: Create the CA directories
   ansible.builtin.file:
     path: "{{ item }}"
@@ -65,17 +132,6 @@
     - "{{ elastic_tls_ca_dir }}"
     - "{{ elastic_tls_ca_privatekey_path | dirname }}"
     - "{{ elastic_tls_ca_certificate_path | dirname }}"
-  delegate_to: "{{ elastic_tls_ca_host }}"
-  run_once: true
-
-- name: Look for an existing CA
-  ansible.builtin.stat:
-    path: "{{ item }}"
-    get_checksum: false
-  loop:
-    - "{{ elastic_tls_ca_privatekey_path }}"
-    - "{{ elastic_tls_ca_certificate_path }}"
-  register: _elastic_tls_ca_stat
   delegate_to: "{{ elastic_tls_ca_host }}"
   run_once: true
 
