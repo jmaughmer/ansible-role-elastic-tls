@@ -1,7 +1,7 @@
 ---
 # Tests run on the Proxmox test lab: three real KVM VMs cloned from the lab
-# fleet onto the isolated labnet network (EL release chosen by LAB_TEMPLATE),
-# SELinux enforcing, all in the play. The playbooks
+# fleet onto VLAN 10 (10.90.0.0/24), one NIC per guest (EL release chosen by
+# LAB_TEMPLATE), SELinux enforcing, all in the play. The playbooks
 # find them by group:
 #   tls-default-es      group elasticsearch, so it is the CA host; default
 #                       certificate
@@ -30,6 +30,8 @@ dependency:
   enabled: false        # collections preinstalled on the control machine
 prerun: false
 
+# mlab/driver contract: exactly one NIC per guest, virtio,bridge=vmbr0,tag=10.
+# Do not attach guests to the retired labnet bridge.
 driver:
   name: molecule-proxmox
   options:

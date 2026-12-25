@@ -147,13 +147,14 @@ Earlier versions of this role ran `elasticsearch-certutil`, copied files into ea
 ## Testing
 
 [`molecule/default/`](molecule/default/) runs on three bare VMs cloned from the Proxmox test
-lab's fleet onto its isolated labnet network — SELinux enforcing:
+lab's fleet onto VLAN 10 (10.90.0.0/24), one NIC per guest — SELinux enforcing:
 `tls-default-es` (in `elasticsearch`, so the CA host), `tls-default-kb` (in `kibana`) with two
 certificates, one of them server-only with its own names, and `tls-default-client` (in
 `clients`) with none. The playbooks find the hosts by group. Nothing Elastic is installed: the
 role must work on a bare host, before the elasticsearch role has run;
-[`prepare.yml`](molecule/default/prepare.yml) gets the VMs onto the labnet resolver and adds
-`iproute`, for network facts, and the `openssl` command for verify. The sequence is converge,
+[`prepare.yml`](molecule/default/prepare.yml) checks the one-NIC VLAN 10 topology, selects and
+verifies a working DHCP resolver (never assuming the gateway is DNS), and adds `iproute`, for
+network facts, and the `openssl` command for verify. The sequence is converge,
 idempotence, check mode, then [`verify.yml`](molecule/default/verify.yml), which checks:
 
 - the published `elastic_tls_ssl_certificates` per host: names, and certificate, key and CA paths, and that it passes the elasticsearch role's preflight checks;
