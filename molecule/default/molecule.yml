@@ -15,15 +15,14 @@
 # repo's own playbooks runs privileged through it.
 #
 # All Proxmox connection details live in the driver's secrets file on the
-# control machine, not here. Default VMIDs are the repo's 9260-9262 band, via
-# LAB_VMID_0..2 so the lab's `mlab` runner can claim a free band per run and
-# allow parallel runs of this repo; a plain molecule test uses the pinned
-# band, one lab run of this repo at a time.
+# control machine, not here. VMIDs are required and supplied by the lab's
+# `mlab` runner, which claims a free ephemeral band per run and allows parallel
+# runs of this repo. Direct Molecule invocation is prohibited, even when VMIDs
+# are explicitly supplied.
 #
-# Run on the lab's molecule control machine:
-#   /root/labnet/mlab test -s default              # parallel-safe, recommended
-#   molecule test                                  # pinned band
-#   LAB_TEMPLATE=template-alma10 molecule test     # the other EL release
+# Run only on the lab's molecule control machine through mlab:
+#   /root/labnet/mlab test -s default
+#   LAB_TEMPLATE=template-alma10 /root/labnet/mlab test -s default
 role_name_check: 1
 
 dependency:
@@ -47,17 +46,17 @@ driver:
 platforms:
   - name: tls-default-es
     template_name: ${LAB_TEMPLATE:-template-alma9}
-    newid: ${LAB_VMID_0:-9260}
+    newid: ${LAB_VMID_0:?LAB_VMID_0 is required; use mlab on the control CT}
     groups: [elasticsearch]
 
   - name: tls-default-kb
     template_name: ${LAB_TEMPLATE:-template-alma9}
-    newid: ${LAB_VMID_1:-9261}
+    newid: ${LAB_VMID_1:?LAB_VMID_1 is required; use mlab on the control CT}
     groups: [kibana]
 
   - name: tls-default-client
     template_name: ${LAB_TEMPLATE:-template-alma9}
-    newid: ${LAB_VMID_2:-9262}
+    newid: ${LAB_VMID_2:?LAB_VMID_2 is required; use mlab on the control CT}
     groups: [clients]
 
 provisioner:
@@ -73,7 +72,6 @@ verifier:
 
 scenario:
   test_sequence:
-    - destroy
     - syntax
     - create
     - prepare
@@ -81,4 +79,3 @@ scenario:
     - idempotence
     - check
     - verify
-    - destroy
