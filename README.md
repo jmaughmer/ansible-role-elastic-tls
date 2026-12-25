@@ -50,7 +50,7 @@ elastic_tls_ssl_certificates:
     ca: {path: /etc/pki/elastic-tls/certs/ca.crt}
 ```
 
-one entry per item in `elastic_tls_certificates`, and, with the private CA, `elastic_tls_ca_certificate` (the CA certificate as PEM text). The consumer roles read `ssl_certificates` first and `elastic_tls_ssl_certificates` after it, so a manually supplied entry with the same name always wins.
+one entry per item in `elastic_tls_certificates`, and, with the private CA, `elastic_tls_ca_certificate` (the CA certificate as PEM text). In check mode the role publishes an empty list instead of paths for files that a first run did not create, so consumers skip path-based certificate work. The consumer roles read `ssl_certificates` first and `elastic_tls_ssl_certificates` after it, so a manually supplied entry with the same name always wins.
 
 | File | Owner, mode | Content |
 | --- | --- | --- |

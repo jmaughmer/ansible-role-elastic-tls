@@ -50,4 +50,6 @@
 
 - name: Publish the issued certificates
   ansible.builtin.set_fact:
-    elastic_tls_ssl_certificates: "{{ _elastic_tls_published }}"
+    # A first-run check must not advertise paths for files it did not create.
+    # An empty list makes consumers skip path-based certificate work in check mode.
+    elastic_tls_ssl_certificates: "{{ [] if ansible_check_mode else _elastic_tls_published }}"
