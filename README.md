@@ -62,7 +62,7 @@ one entry per item in `elastic_tls_certificates`, and, with the private CA, `ela
 
 ### Private CA (`elastic_tls_provider: ca`)
 
-1. On `elastic_tls_ca_host` (by default the first host in the `elasticsearch` group; it does not have to be in the play), the role creates the CA key and a self-signed CA certificate once, in `elastic_tls_ca_dir` (`/etc/elastic-tls`). The key is PKCS#8, encrypted with `elastic_tls_ca_passphrase` when one is set. An existing CA is never replaced.
+1. On `elastic_tls_ca_host` (by default the first host in the `elasticsearch` group; it does not have to be in the play), the role creates the CA key and a self-signed CA certificate once, in `elastic_tls_ca_dir` (`/etc/elastic-tls`). A new CA requires a non-empty `elastic_tls_ca_passphrase` stored in Ansible Vault, and its PKCS#8 key is encrypted. An existing CA is never replaced; an existing unencrypted CA remains usable only for migration until it is explicitly encrypted or rotated.
 2. Each host creates its own key and a certificate request. The CA host signs the request and only the certificate is copied back, so host keys never leave their host.
 3. A certificate is reissued when its names or usages change, when it was not signed by the current CA, when its key changes, or when it expires within `elastic_tls_renew_before_days` (30). Otherwise nothing changes.
 
@@ -103,7 +103,7 @@ See [defaults/main.yml](defaults/main.yml) for all of them.
 | `elastic_tls_ca_host` | first host in `elasticsearch` | Host that keeps the CA key and signs. |
 | `elastic_tls_ca_dir` | `/etc/elastic-tls` | CA directory on the CA host (`ca/ca.crt`, `ca/ca.key`); see also `elastic_tls_ca_certificate_path` and `elastic_tls_ca_privatekey_path`. |
 | `elastic_tls_ca_common_name` | `Elastic Stack CA` | Subject of a new CA. |
-| `elastic_tls_ca_passphrase` | `""` | Passphrase of the CA key. Store it in Vault. |
+| `elastic_tls_ca_passphrase` | `""` | Passphrase of the CA key. Required for a new CA and stored in Vault; empty is accepted only for an existing unencrypted CA during migration. |
 | `elastic_tls_ca_days` | `3650` | Validity of a new CA certificate. |
 | `elastic_tls_fetch_ca_cert` | `""` | Controller path to save the CA certificate to, for clients. |
 | `elastic_tls_acme_*` | see defaults | Directory URL, contact e-mail, terms, challenge type, webroot, DNS tasks and CA bundle for Let's Encrypt. |

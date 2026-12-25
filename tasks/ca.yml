@@ -31,6 +31,21 @@
   delegate_to: "{{ elastic_tls_ca_host }}"
   run_once: true
 
+- name: Require a passphrase when creating a new CA
+  ansible.builtin.assert:
+    that:
+      - elastic_tls_ca_passphrase | length > 0
+    fail_msg: >-
+      Creating a new CA requires a non-empty elastic_tls_ca_passphrase stored in
+      Ansible Vault. Existing unencrypted CAs remain readable for migration, but
+      a new key must not be created without encryption.
+    quiet: true
+  delegate_to: "{{ elastic_tls_ca_host }}"
+  run_once: true
+  when:
+    - not _elastic_tls_ca_stat.results[0].stat.exists
+    - not _elastic_tls_ca_stat.results[1].stat.exists
+
 # The CA host may be out of the play: gather its os_family when missing, so
 # an Ubuntu CA host still gets apt with update_cache (a fresh Ubuntu image
 # has no package index).

@@ -85,8 +85,9 @@ elastic_tls_ca_privatekey_path: "{{ elastic_tls_ca_dir }}/ca/ca.key"
 # Subject common name of a new CA. An existing CA is never replaced.
 elastic_tls_ca_common_name: Elastic Stack CA
 
-# Passphrase for the CA private key. Store it in Ansible Vault. An empty value
-# leaves the key unencrypted.
+# Passphrase for the CA private key. Required when creating a new CA; store it
+# in Ansible Vault. An empty value is accepted only for an existing unencrypted
+# CA during migration; encrypt or rotate that key explicitly when possible.
 elastic_tls_ca_passphrase: ""
 
 # Validity of a new CA certificate, in days.
