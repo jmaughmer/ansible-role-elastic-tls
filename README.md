@@ -64,7 +64,7 @@ one entry per item in `elastic_tls_certificates`, and, with the private CA, `ela
 
 1. On `elastic_tls_ca_host` (by default the first host in the `elasticsearch` group; it does not have to be in the play), the role creates the CA key and a self-signed CA certificate once, in `elastic_tls_ca_dir` (`/etc/elastic-tls`). A new CA requires a non-empty `elastic_tls_ca_passphrase` stored in Ansible Vault, and its PKCS#8 key is encrypted. An existing CA is never replaced; an existing unencrypted CA remains usable only for migration until it is explicitly encrypted or rotated.
 2. Each host creates its own key and a certificate request. The CA host signs the request and only the certificate is copied back, so host keys never leave their host.
-3. A certificate is reissued when its names or usages change, when it was not signed by the current CA, when its key changes, or when it expires within `elastic_tls_renew_before_days` (30). Otherwise nothing changes.
+3. A certificate is reissued when its names or usages change, when it was not signed by the current CA, when its key changes, or when it expires within `elastic_tls_renew_before_days` (30). Otherwise nothing changes. Before issuing leaf certificates, an existing CA must remain valid beyond that renewal window; an expired or near-expiry CA is refused with explicit renewal/rotation instructions rather than silently replaced.
 
 Back up `elastic_tls_ca_dir` on the CA host. Without `ca/ca.key`, every certificate has to be reissued from a new CA.
 

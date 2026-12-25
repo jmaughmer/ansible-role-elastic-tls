@@ -109,6 +109,8 @@
 - name: Read the existing CA certificate metadata
   community.crypto.x509_certificate_info:
     path: "{{ elastic_tls_ca_certificate_path }}"
+    valid_at:
+      renew: "+{{ elastic_tls_renew_before_days }}d"
   register: _elastic_tls_ca_cert_info
   delegate_to: "{{ elastic_tls_ca_host }}"
   run_once: true
@@ -135,6 +137,21 @@
     - _elastic_tls_ca_stat.results[0].stat.exists
     - _elastic_tls_ca_stat.results[1].stat.exists
   no_log: true
+
+- name: Reject an expired or near-expiry CA
+  ansible.builtin.assert:
+    that:
+      - _elastic_tls_ca_cert_info.valid_at.renew | default(false) | bool
+    fail_msg: >-
+      The existing CA certificate is expired, not yet valid, or expires within
+      elastic_tls_renew_before_days. Renew or rotate the CA explicitly before
+      issuing leaf certificates; the role will not silently replace it.
+    quiet: true
+  delegate_to: "{{ elastic_tls_ca_host }}"
+  run_once: true
+  when:
+    - _elastic_tls_ca_stat.results[0].stat.exists
+    - _elastic_tls_ca_stat.results[1].stat.exists
 
 - name: Create the CA directories
   ansible.builtin.file:
