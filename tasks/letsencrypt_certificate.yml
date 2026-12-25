@@ -44,9 +44,9 @@
 
 - name: Read the CSR metadata for {{ elastic_tls_cert.name }}
   community.crypto.openssl_csr_info:
-    path: "{{ elastic_tls_dir }}/csr/{{ elastic_tls_cert.name }}.csr"
+    path: "{{ _elastic_tls_csr.filename }}"
   register: _elastic_tls_csr_info
-  when: _elastic_tls_csr.path is defined
+  when: _elastic_tls_csr.filename is defined
 
 # A run interrupted after the key and CSR were written but before the
 # certificate was issued leaves them newer than the installed certificate
@@ -68,12 +68,12 @@
     account_email: "{{ elastic_tls_acme_email if elastic_tls_acme_email | length > 0 else omit }}"
     terms_agreed: "{{ elastic_tls_acme_terms_agreed | bool }}"
     challenge: "{{ elastic_tls_acme_challenge }}"
-    csr: "{{ elastic_tls_dir }}/csr/{{ elastic_tls_cert.name }}.csr"
+    csr: "{{ _elastic_tls_csr.filename }}"
     fullchain_dest: "{{ elastic_tls_cert.certificate_path }}"
     remaining_days: "{{ elastic_tls_renew_before_days }}"
     force: "{{ _elastic_tls_acme_force | bool }}"
   register: _elastic_tls_acme
-  when: _elastic_tls_csr.path is defined
+  when: _elastic_tls_csr.filename is defined
 
 - name: Answer the challenges for {{ elastic_tls_cert.name }}
   when:
@@ -118,7 +118,7 @@
         account_email: "{{ elastic_tls_acme_email if elastic_tls_acme_email | length > 0 else omit }}"
         terms_agreed: "{{ elastic_tls_acme_terms_agreed | bool }}"
         challenge: "{{ elastic_tls_acme_challenge }}"
-        csr: "{{ elastic_tls_dir }}/csr/{{ elastic_tls_cert.name }}.csr"
+        csr: "{{ _elastic_tls_csr.filename }}"
         fullchain_dest: "{{ elastic_tls_cert.certificate_path }}"
         remaining_days: "{{ elastic_tls_renew_before_days }}"
         force: "{{ _elastic_tls_acme_force | bool }}"
