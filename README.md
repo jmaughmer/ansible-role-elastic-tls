@@ -68,7 +68,7 @@ one entry per item in `elastic_tls_certificates`, and, with the private CA, `ela
 
 Back up `elastic_tls_ca_dir` on the CA host. Without `ca/ca.key`, every certificate has to be reissued from a new CA.
 
-Node certificates have `serverAuth` and `clientAuth`, `CA:FALSE`, and `digitalSignature, keyEncipherment` key usage, which Elasticsearch transport TLS needs.
+Node certificates have `serverAuth` and `clientAuth` and `CA:FALSE`. RSA certificates use `digitalSignature, keyEncipherment` key usage; ECC certificates use `digitalSignature`. These usages support Elasticsearch transport TLS.
 
 ### Let's Encrypt (`elastic_tls_provider: letsencrypt`)
 
@@ -85,7 +85,7 @@ The Let's Encrypt path is not exercised by the Molecule tests.
 
 - ansible-core 2.15 or later and the `community.crypto` collection 2.10 or later (`ansible-galaxy collection install -r requirements.yml`).
 - Targets and the CA host: RHEL, Rocky Linux or AlmaLinux 9 or 10, or Ubuntu 24.04 or 26.04. The role installs `python3-cryptography` on them (`elastic_tls_packages`) with dnf or apt; change that list if `ansible_python_interpreter` is not the platform Python.
-- Run with `become: true`, and gather facts unless every certificate lists its own `dns` and `ip`.
+- Run with `become: true` and gather facts (`gather_facts: true`). Facts select the OS package manager used to install the cryptography library and, with Let's Encrypt, the CA bundle published as each entry's `ca`.
 
 ## Role variables
 
@@ -105,6 +105,7 @@ See [defaults/main.yml](defaults/main.yml) for all of them.
 | `elastic_tls_ca_common_name` | `Elastic Stack CA` | Subject of a new CA. |
 | `elastic_tls_ca_passphrase` | `""` | Passphrase of the CA key. Required for a new CA and stored in Vault; empty is accepted only for an existing unencrypted CA during migration. |
 | `elastic_tls_ca_days` | `3650` | Validity of a new CA certificate. |
+| `elastic_tls_ca_key_size` | `4096` | RSA key size of a new CA key. |
 | `elastic_tls_fetch_ca_cert` | `""` | Controller path to save the CA certificate to, for clients. |
 | `elastic_tls_acme_*` | see defaults | Directory URL, contact e-mail, terms, challenge type, webroot, DNS tasks and CA bundle for Let's Encrypt. |
 
@@ -147,12 +148,12 @@ Earlier versions of this role ran `elasticsearch-certutil`, copied files into ea
 ## Testing
 
 [`molecule/default/`](molecule/default/) runs on three bare VMs cloned from the Proxmox test
-lab's fleet onto VLAN 10 (10.90.0.0/24), one NIC per guest — SELinux enforcing:
+lab's fleet onto its managed network, one NIC per guest — SELinux enforcing:
 `tls-default-es` (in `elasticsearch`, so the CA host), `tls-default-kb` (in `kibana`) with two
 certificates, one of them server-only with its own names, and `tls-default-client` (in
 `clients`) with none. The playbooks find the hosts by group. Nothing Elastic is installed: the
 role must work on a bare host, before the elasticsearch role has run;
-[`prepare.yml`](molecule/default/prepare.yml) checks the one-NIC VLAN 10 topology, selects and
+[`prepare.yml`](molecule/default/prepare.yml) checks the one-NIC topology, selects and
 verifies a working DHCP resolver (never assuming the gateway is DNS), and adds `iproute`, for
 network facts, and the `openssl` command for verify. The sequence is converge,
 idempotence, check mode, then [`verify.yml`](molecule/default/verify.yml), which checks:
@@ -169,17 +170,32 @@ Tests run only on the lab's molecule control machine through `mlab`; direct `mol
 invocation is prohibited, even with explicit VMIDs. `molecule`, `molecule-proxmox` and the role's
 collections are preinstalled there, and the driver's connection secrets and SSH key live only in
 its own config files. Hosts, tokens and subnets never leave the control machine. The Test Lab
-project's `molecule-labnet/` directory documents the lab itself. `LAB_TEMPLATE` picks the guest
-release (default `template-alma9`; also `template-alma10`):
+project's `molecule-labnet/` directory documents the lab itself.
 
 ```bash
 /root/labnet/mlab test -s default
 LAB_TEMPLATE=template-alma10 /root/labnet/mlab test -s default
+MLAB_RESUME=1 /root/labnet/mlab verify -s default
 ```
 
+The driver overrides are:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `LAB_PROXMOX_SECRETS` | `/root/.config/molecule/proxmox-secrets.yml` | Proxmox API secrets file. |
+| `LAB_NODE` | `galactica` | Proxmox node running the VMs. |
+| `LAB_SSH_USER` | `labadmin` | SSH user with sudo access. |
+| `LAB_SSH_KEY` | `/root/.ssh/id_ed25519` | SSH identity file. |
+| `LAB_FULL` | `true` | Full-clone option. |
+| `LAB_STORAGE` | `galactica-fast` | Proxmox storage for VM disks. |
+| `LAB_POOL` | `testlab` | Proxmox resource pool. |
+| `LAB_TIMEOUT` | `300` | Driver connection timeout in seconds. |
+| `LAB_TEMPLATE` | `template-alma9` | Guest release template. |
+
 The VMIDs come from `LAB_VMID_0..2` and are required; the scenario fails closed when one is
-missing. The lab's `mlab` wrapper claims a free VMID band (and an isolated ephemeral directory)
-per run, so several runs of this repo can happen at once.
+missing. The lab's `mlab` wrapper claims a free VMID from the shared **9400–9499 band** (and an
+isolated ephemeral directory) per run, so several runs of this repo can happen at once. Set
+`MLAB_RESUME=1` to reuse the original claim for stepped actions such as `verify` or `destroy`.
 
 Lint with `yamllint .` and `ansible-lint` (configured by [`.yamllint`](.yamllint) and
 [`.ansible-lint`](.ansible-lint)). There is no CI; run the lint and Molecule from the control

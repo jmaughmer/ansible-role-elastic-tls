@@ -16,6 +16,7 @@
     mode: "0600"
   register: _elastic_tls_key
   no_log: true
+  diff: false
 
 - name: Create the certificate request for {{ elastic_tls_cert.name }}
   community.crypto.openssl_csr:

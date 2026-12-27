@@ -19,6 +19,7 @@
     group: root
     mode: "0600"
   no_log: true
+  diff: false
 
 - name: Issue each certificate
   ansible.builtin.include_tasks: letsencrypt_certificate.yml

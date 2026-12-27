@@ -17,6 +17,7 @@
     mode: "0600"
   register: _elastic_tls_key
   no_log: true
+  diff: false
 
 - name: Create the certificate request for {{ elastic_tls_cert.name }}
   community.crypto.openssl_csr_pipe:
@@ -73,6 +74,7 @@
     - _elastic_tls_ca_ready | bool
     - _elastic_tls_csr.csr is defined
   no_log: "{{ elastic_tls_ca_passphrase | length > 0 }}"
+  diff: false
 
 - name: Install the certificate for {{ elastic_tls_cert.name }}
   ansible.builtin.copy:

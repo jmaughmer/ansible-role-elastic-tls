@@ -1,6 +1,6 @@
 ---
 # Tests run on the Proxmox test lab: three real KVM VMs cloned from the lab
-# fleet onto VLAN 10 (10.90.0.0/24), one NIC per guest (EL release chosen by
+# fleet onto its managed network, one NIC per guest (EL release chosen by
 # LAB_TEMPLATE), SELinux enforcing, all in the play. The playbooks
 # find them by group:
 #   tls-default-es      group elasticsearch, so it is the CA host; default
@@ -30,14 +30,14 @@ dependency:
   enabled: false        # collections preinstalled on the control machine
 prerun: false
 
-# mlab/driver contract: exactly one NIC per guest, virtio,bridge=vmbr0,tag=10.
-# Do not attach guests to the retired labnet bridge.
+# mlab/driver contract: exactly one NIC per guest on the lab's managed network.
+# Do not attach guests to a retired lab bridge.
 driver:
   name: molecule-proxmox
   options:
     proxmox_secrets: ${LAB_PROXMOX_SECRETS:-/root/.config/molecule/proxmox-secrets.yml}
     node: ${LAB_NODE:-galactica}
-    validate_certs: true    # galactica serves a valid Let's Encrypt cert (ACME) on its FQDN
+    validate_certs: true    # the lab node serves a valid Let's Encrypt cert (ACME) on its FQDN
     ssh_user: ${LAB_SSH_USER:-labadmin}
     ssh_identity_file: ${LAB_SSH_KEY:-/root/.ssh/id_ed25519}
     full: ${LAB_FULL:-true}

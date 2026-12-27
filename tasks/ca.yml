@@ -105,6 +105,7 @@
     - _elastic_tls_ca_stat.results[1].stat.exists
   failed_when: false
   no_log: true
+  diff: false
 
 - name: Read the existing CA certificate metadata
   community.crypto.x509_certificate_info:
@@ -124,7 +125,9 @@
     that:
       - not (_elastic_tls_ca_key_info.failed | default(false))
       - not (_elastic_tls_ca_cert_info.failed | default(false))
-      - (_elastic_tls_ca_key_info.public_key_fingerprints | default({}))['sha256'] | default('') == (_elastic_tls_ca_cert_info.public_key_fingerprints | default({}))['sha256'] | default('')
+      - >-
+        (_elastic_tls_ca_key_info.public_key_fingerprints | default({}))['sha256'] | default('') ==
+        (_elastic_tls_ca_cert_info.public_key_fingerprints | default({}))['sha256'] | default('')
       - "'CA:TRUE' in (_elastic_tls_ca_cert_info.basic_constraints | default([]))"
     fail_msg: >-
       The existing CA key and certificate do not form a valid CA pair. Restore the
@@ -136,7 +139,6 @@
   when:
     - _elastic_tls_ca_stat.results[0].stat.exists
     - _elastic_tls_ca_stat.results[1].stat.exists
-  no_log: true
 
 - name: Reject an expired or near-expiry CA
   ansible.builtin.assert:
@@ -183,6 +185,7 @@
   run_once: true
   when: not _elastic_tls_ca_stat.results[0].stat.exists
   no_log: true
+  diff: false
 
 # In check mode with a new CA key or a missing CA certificate there is
 # nothing to sign with yet: _elastic_tls_ca_key_ready only allows building and
@@ -219,6 +222,7 @@
     - not _elastic_tls_ca_stat.results[1].stat.exists
     - _elastic_tls_ca_key_ready | bool
   no_log: "{{ elastic_tls_ca_passphrase | length > 0 }}"
+  diff: false
 
 - name: Self-sign the CA certificate
   community.crypto.x509_certificate:
@@ -237,6 +241,7 @@
     - not _elastic_tls_ca_stat.results[1].stat.exists
     - _elastic_tls_ca_key_ready | bool
   no_log: "{{ elastic_tls_ca_passphrase | length > 0 }}"
+  diff: false
 
 - name: Read the CA certificate
   ansible.builtin.slurp:

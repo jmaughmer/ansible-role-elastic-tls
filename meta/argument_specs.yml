@@ -72,6 +72,15 @@ argument_specs:
             inventory name, FQDN and short hostname, without IP addresses.
         type: list
         elements: str
+        default: >-
+          {{ [inventory_hostname,
+              ansible_facts['fqdn'] | default(''),
+              ansible_facts['hostname'] | default('')]
+             | select
+             | reject('match', '^[0-9.]+$')
+             | reject('search', ':')
+             | unique
+             | list }}
       elastic_tls_default_ip:
         description:
           - >-
@@ -79,6 +88,12 @@ argument_specs:
             IPv4 address, and the inventory name when it is an IPv4 address.
         type: list
         elements: str
+        default: >-
+          {{ ([(ansible_facts['default_ipv4'] | default({}))['address'] | default('')]
+              + ([inventory_hostname] if inventory_hostname is match('^[0-9]+(\.[0-9]+){3}$') else []))
+             | select
+             | unique
+             | list }}
       elastic_tls_dir:
         description:
           - >-
@@ -102,6 +117,11 @@ argument_specs:
       elastic_tls_key_curve:
         description: Curve for ECC keys.
         type: str
+        choices:
+          - secp256r1
+          - secp384r1
+          - secp521r1
+          - prime256v1
         default: secp256r1
       elastic_tls_cert_days:
         description: Validity of each host certificate, in days (C(ca) provider).
@@ -136,6 +156,7 @@ argument_specs:
             package. Defaults to the first host in the C(elasticsearch) group,
             or to the first host of the play when that group does not exist.
         type: str
+        default: "{{ (groups['elasticsearch'] | default(ansible_play_hosts_all, true))[0] }}"
       elastic_tls_ca_dir:
         description: Directory on the CA host for the CA.
         type: path
@@ -145,11 +166,13 @@ argument_specs:
           - Path of the CA certificate on the CA host. Defaults to C(ca/ca.crt)
             below V(elastic_tls_ca_dir).
         type: path
+        default: "{{ elastic_tls_ca_dir }}/ca/ca.crt"
       elastic_tls_ca_privatekey_path:
         description:
           - Path of the CA private key on the CA host. Defaults to C(ca/ca.key)
             below V(elastic_tls_ca_dir).
         type: path
+        default: "{{ elastic_tls_ca_dir }}/ca/ca.key"
       elastic_tls_ca_common_name:
         description:
           - Subject common name of a new CA. An existing CA is never replaced.
@@ -158,8 +181,10 @@ argument_specs:
       elastic_tls_ca_passphrase:
         description:
           - >-
-            Passphrase for the CA private key. Store it in Ansible Vault. An
-            empty value leaves the key unencrypted.
+            Passphrase for the CA private key. Required when creating a new CA;
+            store it in Ansible Vault. Existing unencrypted CAs remain readable
+            for migration, and an empty value leaves such a key unencrypted.
+            Encrypt or rotate that key explicitly when possible.
         type: str
         default: ""
       elastic_tls_ca_days:
@@ -212,6 +237,20 @@ argument_specs:
             and again with V(absent) afterwards.
         type: str
         default: ""
+      elastic_tls_acme_dns_records:
+        description:
+          - >-
+            DNS records passed to V(elastic_tls_acme_dns_tasks) for the dns-01
+            challenge. A mapping of fully qualified domain names to lists of TXT values.
+        type: dict
+        default: {}
+      elastic_tls_acme_dns_state:
+        description:
+          - State of the DNS records passed to V(elastic_tls_acme_dns_tasks).
+        type: str
+        choices:
+          - present
+          - absent
       elastic_tls_acme_ca_path:
         description:
           - >-
@@ -221,3 +260,6 @@ argument_specs:
             Debian-family hosts and C(/etc/pki/tls/certs/ca-bundle.crt)
             otherwise.
         type: path
+        default: >-
+          {{ '/etc/ssl/certs/ca-certificates.crt' if ansible_facts['os_family'] | default('') == 'Debian'
+             else '/etc/pki/tls/certs/ca-bundle.crt' }}

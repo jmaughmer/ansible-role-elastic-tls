@@ -24,6 +24,7 @@
           - certs | map(attribute='ca.path') | unique | list in [[], ['/etc/pki/elastic-tls/certs/ca.crt']]
           - certs | map(attribute='certificate.path') | reject('match', '^/etc/pki/elastic-tls/certs/') | list == []
           - certs | map(attribute='key.path') | reject('match', '^/etc/pki/elastic-tls/private/') | list == []
+        quiet: true
       vars:
         certs: "{{ fact_raw.content | b64decode | from_json }}"
 
@@ -35,6 +36,7 @@
           - entry.certificate.content is defined or entry.certificate.path is defined
           - entry.key.content is defined or entry.key.path is defined
           - entry.ca.content is defined or entry.ca.path is defined
+        quiet: true
       vars:
         entry: >-
           {{ fact_raw.content | b64decode | from_json
@@ -55,6 +57,7 @@
         that:
           - ca_stat.stat.exists
           - ca_stat.stat.mode == '0644'
+        quiet: true
 
     - name: Check the CA certificate's subject and constraints
       ansible.builtin.command:
@@ -192,6 +195,7 @@
       ansible.builtin.assert:
         that:
           - forbidden.results | selectattr('stat.exists') | list == []
+        quiet: true
 
 - name: Verify the CA host
   hosts: all
@@ -206,6 +210,7 @@
       ansible.builtin.assert:
         that:
           - ca_key.stat.exists == ('elasticsearch' in group_names)
+        quiet: true
 
     - name: Read the CA key header
       ansible.builtin.command:
@@ -219,6 +224,7 @@
         that:
           - ca_key_head.stdout == '-----BEGIN ENCRYPTED PRIVATE KEY-----'
           - ca_key.stat.mode == '0600'
+        quiet: true
       when: "'elasticsearch' in group_names"
 
 - name: Verify that changing a certificate's names reissues it
@@ -262,6 +268,7 @@
         that:
           - after.stdout_lines[0] != before.stdout
           - "'DNS:kibana2.example.test' in after.stdout"
+        quiet: true
 
 - name: Verify that variables of the certutil-based role are refused
   hosts: clients
@@ -284,3 +291,4 @@
             that:
               - "'certutil-based' in ansible_failed_result.msg"
               - "'elastic_tls_components' in ansible_failed_result.msg"
+            quiet: true
